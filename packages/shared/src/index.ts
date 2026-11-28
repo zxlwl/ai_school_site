@@ -125,6 +125,43 @@ export interface ArticleQuery {
 }
 
 /* ------------------------------------------------------------------ */
+/* 文章评论                                                            */
+/* ------------------------------------------------------------------ */
+
+/** 评论状态。hidden 是管理员下架但保留记录，deleted 是作者自己删的 */
+export type CommentStatus = 'published' | 'hidden' | 'deleted'
+
+export const COMMENT_STATUSES: CommentStatus[] = ['published', 'hidden', 'deleted']
+
+/** 前台/后台通用的评论条目 */
+export interface ArticleComment {
+  id: number
+  articleId: number
+  /** null 表示顶级评论；非空表示回复某条顶级评论 */
+  parentId: number | null
+  content: string
+  status: CommentStatus
+  createdAt: string
+  author: ForumAuthor
+  /** 回复的目标评论作者名，便于前台显示「回复 @某某」 */
+  replyToAuthor: string | null
+  /** 该顶级评论下的回复（仅顶级评论带，按时间正序） */
+  replies?: ArticleComment[]
+}
+
+export interface CommentInput {
+  content: string
+  /** 回复某条评论时传入 */
+  parentId?: number | null
+}
+
+/** 后台评论列表项：额外带上所属文章信息 */
+export interface AdminComment extends ArticleComment {
+  articleTitle: string
+  articleSlug: string
+}
+
+/* ------------------------------------------------------------------ */
 /* 公告                                                                */
 /* ------------------------------------------------------------------ */
 
@@ -306,6 +343,38 @@ export interface DashboardStats {
   /** 留言统计：总数与未处理数 */
   messages: { total: number; pending: number }
   recentArticles: DashboardRecentArticle[]
+  /** 会员统计：总数、正常状态数、近 7 天新注册 */
+  users: { total: number; active: number; newThisWeek: number }
+  /** 评论统计：已发布总数与待审核（hidden 之外的待处理计数见后台） */
+  comments: { total: number; pending: number }
+  /** 论坛规模与待处理举报 */
+  forum: { boards: number; topics: number; posts: number; pendingReports: number }
+  /**
+   * 近 14 天新增趋势。
+   *
+   * 注意：这里只能统计「新增」，不能统计「每天被浏览多少次」——
+   * 浏览量是在 articles.views 上一个累计计数字段，没有逐日快照，
+   * 想要日浏览量需要另建浏览日志表，对校内站点是不必要的开销。
+   */
+  trend: DashboardTrendPoint[]
+  /** 各分类文章数（只取有文章的分类，用于分布图） */
+  categoryDistribution: Array<{
+    id: number
+    name: string
+    color: string | null
+    count: number
+  }>
+  /** 浏览量最高的文章，用于「热门内容」 */
+  topArticles: Array<{ id: number; title: string; slug: string; views: number }>
+}
+
+/** 仪表盘趋势图的一个数据点（一天） */
+export interface DashboardTrendPoint {
+  /** yyyy-MM-dd */
+  date: string
+  articles: number
+  comments: number
+  messages: number
 }
 
 /** 仪表盘「最近文章」列表项：附带分类名，便于直接展示 */

@@ -11,6 +11,7 @@ import { adminRoutes } from './routes/admin'
 import { adminAccountRoutes } from './routes/admin-accounts'
 import { adminForumRoutes } from './routes/admin-forum'
 import { adminReportRoutes, reportRoutes } from './routes/reports'
+import { adminCommentRoutes, commentRoutes } from './routes/comments'
 import { accountRoutes } from './routes/account'
 import { authRoutes } from './routes/auth'
 import { forumRoutes } from './routes/forum'
@@ -168,6 +169,9 @@ export function createApp() {
   /* 举报处理：同样要在 adminRoutes 之前 */
   app.route('/api/admin/reports', adminReportRoutes)
 
+  /* 评论管理：同样要在 adminRoutes 之前 */
+  app.route('/api/admin/comments', adminCommentRoutes)
+
   app.route('/api/admin', adminRoutes)
 
   /* 会员（前台）账号 */
@@ -184,6 +188,9 @@ export function createApp() {
 
   /* 论坛（公开读 + 会员写） */
   app.route('/api/forum', forumRoutes)
+
+  /* 文章评论：公开读 + 会员写 */
+  app.route('/api/comments', commentRoutes)
 
   app.route('/api/upload', uploadRoutes)
 

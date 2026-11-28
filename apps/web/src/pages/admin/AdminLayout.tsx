@@ -19,6 +19,7 @@ import {
   Megaphone,
   Menu,
   MessageSquare,
+  MessageSquareText,
   MessagesSquare,
   Palette,
   Settings as SettingsIcon,
@@ -38,6 +39,7 @@ const NAV_ITEMS = [
   { to: '/admin/announcements', label: '公告管理', icon: Megaphone },
   { to: '/admin/pages', label: '单页管理', icon: ImageIcon },
   { to: '/admin/messages', label: '访客留言', icon: MessageSquare },
+  { to: '/admin/comments', label: '评论管理', icon: MessageSquareText },
   { to: '/admin/forum', label: '论坛管理', icon: MessagesSquare },
   { to: '/admin/reports', label: '举报处理', icon: Flag, ownerOnly: true },
   { to: '/admin/appearance', label: '外观主题', icon: Palette },
@@ -272,7 +274,7 @@ export default function AdminLayout() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-6">
+        <main className="min-w-0 flex-1 p-3 sm:p-4 md:p-6">
           <Outlet />
         </main>
       </div>

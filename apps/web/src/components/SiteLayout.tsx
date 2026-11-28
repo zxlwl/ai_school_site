@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { GraduationCap, LogIn, Mail, MapPin, Menu, Phone, UserRound, X } from 'lucide-react'
+import { GraduationCap, LogIn, Mail, MapPin, Menu, Phone, Search, UserRound, X } from 'lucide-react'
 import type { Category, Page, SiteSettings, UserProfile } from '@school/shared'
 import { useAsync, useSiteSettings } from '../lib/hooks'
 import { accountApi, publicApi } from '../lib/api'
@@ -100,25 +100,25 @@ export function SiteLayout() {
           scrolled ? 'border-border shadow-sm' : 'border-transparent',
         )}
       >
-        <div className="container-theme flex h-16 items-center gap-4">
+        <div className="container-theme flex h-16 items-center gap-2 sm:gap-4">
           {/* 校徽 + 校名 */}
-          <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2.5" aria-label={`${settings.siteName} 首页`}>
+          <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5" aria-label={`${settings.siteName} 首页`}>
             {settings.faviconUrl ? (
-              <img src={settings.faviconUrl} alt="" className="h-9 w-9 rounded object-contain" />
+              <img src={settings.faviconUrl} alt="" className="h-8 w-8 rounded object-contain sm:h-9 sm:w-9" />
             ) : (
               <span
-                className="flex h-9 w-9 items-center justify-center rounded-theme"
+                className="flex h-8 w-8 items-center justify-center rounded-theme sm:h-9 sm:w-9"
                 style={{ backgroundColor: 'var(--c-primary)', color: 'var(--c-primary-fg)' }}
               >
                 {settings.logoText ? (
                   <span className="text-sm font-semibold">{settings.logoText}</span>
                 ) : (
-                  <GraduationCap size={20} />
+                  <GraduationCap size={18} />
                 )}
               </span>
             )}
             <span className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate text-[15px] font-semibold tracking-tight">{settings.siteName}</span>
+              <span className="truncate text-sm font-semibold tracking-tight sm:text-[15px]">{settings.siteName}</span>
               {settings.siteTagline && (
                 <span className="hidden truncate text-[11px] text-muted sm:block">{settings.siteTagline}</span>
               )}
@@ -145,12 +145,28 @@ export function SiteLayout() {
             ))}
           </nav>
 
-          <div className="ml-auto flex items-center gap-2 lg:ml-0">
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 lg:ml-0">
+            {/*
+              手机顶栏塞不下「登录 + 管理后台 + 汉堡」，所以：
+              - 搜索：图标按钮，两个断点都在（手机上搜索是高频入口）
+              - 账号：手机上只显示头像圆点，文字省掉
+              - 管理后台：只在 sm 以上显示，手机上进抽屉
+            */}
+            <Link
+              to="/search"
+              className="btn-ghost !px-2 !py-1.5"
+              aria-label="搜索"
+              title="搜索"
+            >
+              <Search size={17} aria-hidden />
+            </Link>
+
             {user ? (
               <Link
                 to="/account"
-                className="btn-ghost hidden !px-2 !py-1.5 text-sm sm:inline-flex"
+                className="btn-ghost !px-1.5 !py-1.5 text-sm sm:!px-2"
                 title={`${user.displayName} 的账号中心`}
+                aria-label="账号中心"
               >
                 {user.avatar ? (
                   <img src={user.avatar} alt="" className="h-6 w-6 rounded-full object-cover" />
@@ -163,32 +179,40 @@ export function SiteLayout() {
                     {user.displayName.slice(0, 1)}
                   </span>
                 )}
-                <span className="max-w-24 truncate">{user.displayName}</span>
+                <span className="hidden max-w-24 truncate sm:inline">{user.displayName}</span>
               </Link>
             ) : (
-              <Link to="/login" className="btn-ghost hidden !px-3 !py-1.5 text-sm sm:inline-flex">
-                <LogIn size={14} aria-hidden />
-                登录
+              <Link
+                to="/login"
+                className="btn-ghost !px-2 !py-1.5 text-sm sm:!px-3"
+                aria-label="登录"
+              >
+                <LogIn size={15} aria-hidden />
+                <span className="hidden sm:inline">登录</span>
               </Link>
             )}
+
             <Link to="/admin" className="btn-ghost hidden !px-3 !py-1.5 text-sm sm:inline-flex">
               管理后台
             </Link>
             <button
               type="button"
-              className="btn-ghost !px-2.5 !py-1.5 lg:hidden"
+              className="btn-ghost !px-2 !py-1.5 lg:hidden"
               onClick={() => setMenuOpen((open) => !open)}
               aria-expanded={menuOpen}
               aria-label={menuOpen ? '关闭菜单' : '打开菜单'}
             >
-              {menuOpen ? <X size={18} /> : <Menu size={18} />}
+              {menuOpen ? <X size={19} /> : <Menu size={19} />}
             </button>
           </div>
         </div>
 
         {/* 移动端导航抽屉 */}
         {menuOpen && (
-          <nav className="border-t border-border lg:hidden animate-fade-in" aria-label="移动端导航">
+          <nav
+            className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-border lg:hidden animate-fade-in"
+            aria-label="移动端导航"
+          >
             <div className="container-theme grid gap-0.5 py-3">
               <MobileNavItem to="/" exact>
                 首页
@@ -196,32 +220,44 @@ export function SiteLayout() {
               <MobileNavItem to="/articles">全部文章</MobileNavItem>
               <MobileNavItem to="/announcements">通知公告</MobileNavItem>
               <MobileNavItem to="/forum">校园论坛</MobileNavItem>
+              <MobileNavItem to="/search">
+                <span className="inline-flex items-center gap-1.5">
+                  <Search size={14} aria-hidden />
+                  搜索
+                </span>
+              </MobileNavItem>
+              {categories.length > 0 && (
+                <p className="mt-2 px-3 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted">文章分类</p>
+              )}
               {categories.map((category) => (
                 <MobileNavItem key={category.id} to={`/category/${category.slug}`}>
                   {category.name}
                 </MobileNavItem>
               ))}
+              {pages.length > 0 && (
+                <p className="mt-2 px-3 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted">更多</p>
+              )}
               {pages.map((page) => (
                 <MobileNavItem key={page.id} to={`/${page.slug}`}>
                   {page.title}
                 </MobileNavItem>
               ))}
-              {user ? (
-                <MobileNavItem to="/account">
-                  <span className="inline-flex items-center gap-1.5">
-                    <UserRound size={14} aria-hidden />
-                    {user.displayName}（账号中心）
-                  </span>
-                </MobileNavItem>
-              ) : (
-                <MobileNavItem to="/login">
-                  <span className="inline-flex items-center gap-1.5">
-                    <LogIn size={14} aria-hidden />
+              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3">
+                {user ? (
+                  <Link to="/account" className="btn-ghost justify-center text-sm">
+                    <UserRound size={15} aria-hidden />
+                    账号中心
+                  </Link>
+                ) : (
+                  <Link to="/login" className="btn-ghost justify-center text-sm">
+                    <LogIn size={15} aria-hidden />
                     登录 / 注册
-                  </span>
-                </MobileNavItem>
-              )}
-              <MobileNavItem to="/admin">管理后台</MobileNavItem>
+                  </Link>
+                )}
+                <Link to="/admin" className="btn-primary justify-center text-sm">
+                  管理后台
+                </Link>
+              </div>
             </div>
           </nav>
         )}
@@ -285,8 +321,8 @@ function SiteFooter({
   const year = new Date().getFullYear()
 
   return (
-    <footer className="mt-20 border-t border-border bg-surface">
-      <div className="container-theme grid gap-10 py-12 md:grid-cols-2 lg:grid-cols-4">
+    <footer className="mt-14 border-t border-border bg-surface sm:mt-20">
+      <div className="container-theme grid gap-7 py-9 sm:gap-10 sm:py-12 md:grid-cols-2 lg:grid-cols-4">
         {/* 学校简介 */}
         <div className="lg:col-span-2">
           <div className="flex items-center gap-2.5">

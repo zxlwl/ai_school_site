@@ -160,6 +160,45 @@ export const articles = pgTable(
 )
 
 /* ------------------------------------------------------------------ */
+/* 文章评论                                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 文章评论。
+ *
+ * 设计要点：
+ * - 必须登录才能评论（外键指向 users）。开放匿名评论需要额外的图形验证码、
+ *   IP 频控与内容审核，校内站点没必要承担这个复杂度；学生本来就有学号账号。
+ * - 只做一层回复（parentId 指向同文章的顶级评论）。无限楼中楼在移动端
+ *   缩进会挤成一条竖线，论坛那边已经证明了「引用一楼」够用。
+ * - 软删除：家长/学生之间出现争议时，删掉的评论仍是证据。
+ */
+export const articleComments = pgTable(
+  'article_comments',
+  {
+    id: serial('id').primaryKey(),
+    articleId: integer('article_id')
+      .notNull()
+      .references(() => articles.id, { onDelete: 'cascade' }),
+    authorId: integer('author_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** 回复目标：null 表示直接评论文章；否则指向同文章的顶级评论 */
+    parentId: integer('parent_id'),
+    content: text('content').notNull(),
+    /** 'published' | 'hidden' | 'deleted' */
+    status: varchar('status', { length: 16 }).notNull().default('published'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('article_comments_article_idx').on(table.articleId, table.status, table.createdAt),
+    index('article_comments_author_idx').on(table.authorId),
+    index('article_comments_status_idx').on(table.status),
+  ],
+)
+
+/* ------------------------------------------------------------------ */
 /* 公告                                                                */
 /* ------------------------------------------------------------------ */
 
@@ -411,6 +450,7 @@ export type PageRow = typeof pages.$inferSelect
 export type SettingsRow = typeof settings.$inferSelect
 export type MediaRow = typeof media.$inferSelect
 export type MessageRow = typeof messages.$inferSelect
+export type ArticleCommentRow = typeof articleComments.$inferSelect
 export type ForumBoardRow = typeof forumBoards.$inferSelect
 export type ForumTopicRow = typeof forumTopics.$inferSelect
 export type ForumPostRow = typeof forumPosts.$inferSelect

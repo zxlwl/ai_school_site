@@ -142,6 +142,10 @@ import type {
   ReportInput,
   ReportResolveInput,
   ReportStatus,
+  AdminComment,
+  ArticleComment,
+  CommentInput,
+  CommentStatus,
 } from '@school/shared'
 
 function toQuery(params: Record<string, unknown> | undefined): string {
@@ -313,6 +317,31 @@ export const adminApi = {
   updateMessage: (id: number, payload: { isHandled?: boolean }) =>
     api.put<{ ok: true }>(`/admin/messages/${id}`, payload),
   deleteMessage: (id: number) => api.delete<{ ok: true }>(`/admin/messages/${id}`),
+}
+
+/* ---------------------------- 文章评论 ---------------------------- */
+
+export const commentApi = {
+  list: (articleSlug: string, query?: { page?: number; pageSize?: number }) =>
+    api.get<Paginated<ArticleComment>>(
+      `/comments${toQuery({ article: articleSlug, ...query })}`,
+    ),
+  create: (payload: { articleSlug: string; content: string; parentId?: number | null }) =>
+    api.post<{ comment: ArticleComment }>('/comments', payload),
+  remove: (id: number) => api.delete<{ ok: true }>(`/comments/${id}`),
+}
+
+export interface AdminCommentsPage extends Paginated<AdminComment> {
+  /** 已发布评论总数，后台导航红点用 */
+  publishedCount: number
+}
+
+export const adminCommentApi = {
+  list: (query?: { page?: number; pageSize?: number; status?: CommentStatus | ''; search?: string }) =>
+    api.get<AdminCommentsPage>(`/admin/comments${toQuery(query)}`),
+  setStatus: (id: number, status: CommentStatus) =>
+    api.put<{ ok: true }>(`/admin/comments/${id}`, { status }),
+  remove: (id: number) => api.delete<{ ok: true }>(`/admin/comments/${id}`),
 }
 
 /* ---------------------------- 论坛（前台） -------------------------- */

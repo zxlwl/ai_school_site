@@ -8,6 +8,7 @@ import { ArrowLeft, CalendarDays, ChevronRight, Clock, Eye, List, Share2, User }
 import { formatDateCN } from '@school/shared'
 import { useArticle } from '../lib/hooks'
 import { Markdown, extractToc } from '../components/markdown'
+import { CommentSection } from '../components/CommentSection'
 import { Badge, Breadcrumbs, ErrorState, LoadingState, toast } from '../components/ui'
 import { cn } from '../components/ui'
 
@@ -98,12 +99,12 @@ export function ArticleDetailPage() {
         ]}
       />
 
-      <div className="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1fr)_15rem]">
+      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-10">
         <article className="min-w-0">
           <header>
-            <h1 className="text-2xl font-bold leading-snug tracking-tight md:text-[2rem]">{article.title}</h1>
+            <h1 className="text-xl font-bold leading-snug tracking-tight sm:text-2xl md:text-[2rem]">{article.title}</h1>
 
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted sm:gap-x-4 sm:text-sm">
               {article.category && (
                 <Link to={`/category/${article.category.slug}`}>
                   <Badge color={article.category.color}>{article.category.name}</Badge>
@@ -130,7 +131,7 @@ export function ArticleDetailPage() {
               <button
                 type="button"
                 onClick={handleShare}
-                className="ml-auto flex items-center gap-1.5 transition-colors hover:text-primary"
+                className="flex items-center gap-1.5 transition-colors hover:text-primary sm:ml-auto"
               >
                 <Share2 size={14} aria-hidden />
                 分享
@@ -151,9 +152,11 @@ export function ArticleDetailPage() {
 
           <Markdown source={article.content} />
 
+          <CommentSection articleSlug={article.slug} />
+
           {/* 相关阅读 */}
           {article.related && article.related.length > 0 && (
-            <section className="mt-14 border-t border-border pt-8">
+            <section className="mt-12 border-t border-border pt-7 sm:mt-14 sm:pt-8">
               <h2 className="text-lg font-semibold">相关阅读</h2>
               <ul className="mt-4 grid gap-2.5">
                 {article.related.map((item) => (

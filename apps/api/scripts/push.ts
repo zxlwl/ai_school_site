@@ -285,6 +285,26 @@ const STATEMENTS = [
   `alter table admins add column if not exists failed_attempts integer not null default 0`,
   `alter table admins add column if not exists locked_until timestamptz`,
   `alter table admins add column if not exists last_failed_at timestamptz`,
+
+  /* 文章评论（新表）---------------------------------------------- */
+  /*
+   * parent_id 不加外键：它指向同表的主键，而且删除父评论时我们同步
+   * 把子回复标记为 deleted 而不是真的删行，所以不需要数据库级联。
+   * 加了反而会让「先删父再删子」的顺序变成硬约束。
+   */
+  `create table if not exists article_comments (
+     id serial primary key,
+     article_id integer not null references articles(id) on delete cascade,
+     author_id integer not null references users(id) on delete cascade,
+     parent_id integer,
+     content text not null,
+     status varchar(16) not null default 'published',
+     created_at timestamptz not null default now(),
+     updated_at timestamptz not null default now()
+   )`,
+  `create index if not exists article_comments_article_idx on article_comments (article_id, status, created_at)`,
+  `create index if not exists article_comments_author_idx on article_comments (author_id)`,
+  `create index if not exists article_comments_status_idx on article_comments (status)`,
 ]
 
 async function main() {

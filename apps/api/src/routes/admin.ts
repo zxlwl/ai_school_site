@@ -12,11 +12,17 @@ import { canWriteContent, deriveExcerpt } from '@school/shared'
 import { getDb } from '../db/client'
 import {
   announcements,
+  articleComments,
   articles,
   categories,
+  forumBoards,
+  forumPosts,
+  forumReports,
+  forumTopics,
   media,
   messages,
   pages,
+  users,
 } from '../db/schema'
 import { getSettings, updateSettings } from '../lib/settings-service'
 import { isScheduled } from '../lib/visibility'
@@ -82,7 +88,36 @@ function normalizeColor(value: unknown): string | null {
 adminRoutes.get('/stats', async (c) => {
   const db = getDb()
 
-  const [articleAgg, announcementAgg, categoryAgg, pageAgg, messageAgg, recent] = await Promise.all([
+  /*
+   * 近 14 天趋势的起点。
+   *
+   * 用「今天 0 点往前 13 天」而不是 now - 14*24h，否则同一张图在不同
+   * 时刻刷新会出现半个柱子，看着像数据在抖。按自然日对齐后，柱状图的
+   * 每一天都是完整的。
+   */
+  const trendStart = new Date()
+  trendStart.setHours(0, 0, 0, 0)
+  trendStart.setDate(trendStart.getDate() - 13)
+
+  const [
+    articleAgg,
+    announcementAgg,
+    categoryAgg,
+    pageAgg,
+    messageAgg,
+    recent,
+    userAgg,
+    commentAgg,
+    forumBoardAgg,
+    forumTopicAgg,
+    forumPostAgg,
+    reportAgg,
+    categoryDist,
+    topArticles,
+    articleTrend,
+    commentTrend,
+    messageTrend,
+  ] = await Promise.all([
     db
       .select({
         total: count(),
@@ -122,11 +157,123 @@ adminRoutes.get('/stats', async (c) => {
       .leftJoin(categories, eq(articles.categoryId, categories.id))
       .orderBy(desc(articles.createdAt))
       .limit(5),
+    db
+      .select({
+        total: count(),
+        active: sql<number>`count(*) filter (where ${users.status} = 'active')`,
+        newThisWeek: sql<number>`count(*) filter (where ${users.createdAt} >= now() - interval '7 days')`,
+      })
+      .from(users),
+    db
+      .select({
+        total: count(),
+        pending: sql<number>`count(*) filter (where ${articleComments.status} = 'published')`,
+      })
+      .from(articleComments),
+    db.select({ total: count() }).from(forumBoards),
+    db.select({ total: count() }).from(forumTopics).where(eq(forumTopics.status, 'published')),
+    db.select({ total: count() }).from(forumPosts).where(eq(forumPosts.status, 'published')),
+    db
+      .select({
+        total: count(),
+        pending: sql<number>`count(*) filter (where ${forumReports.status} = 'pending')`,
+      })
+      .from(forumReports),
+    /*
+     * 分类分布。分两段查再在内存里合并，是因为 leftJoin 之后
+     * count(*) 会把「没有文章的分类」算成 1（连出来的那行 null join）。
+     * 用 articles.id 计数就能避开这个坑。
+     */
+    db
+      .select({
+        id: categories.id,
+        name: categories.name,
+        color: categories.color,
+        n: sql<number>`count(${articles.id})`,
+      })
+      .from(categories)
+      .leftJoin(articles, eq(articles.categoryId, categories.id))
+      .groupBy(categories.id, categories.name, categories.color)
+      .orderBy(desc(sql`count(${articles.id})`)),
+    db
+      .select({
+        id: articles.id,
+        title: articles.title,
+        slug: articles.slug,
+        views: articles.views,
+      })
+      .from(articles)
+      .where(eq(articles.status, 'published'))
+      .orderBy(desc(articles.views))
+      .limit(5),
+    /*
+     * 趋势按自然日聚合。
+     *
+     * to_char(created_at, 'YYYY-MM-DD') 而不是 date(created_at)：前者
+     * 返回字符串，js 端不用处理时区转换，也不会因为驱动把 date 解析成
+     * 当地时间 0 点而整体偏一天。
+     */
+    db
+      .select({
+        d: sql<string>`to_char(${articles.createdAt}, 'YYYY-MM-DD')`,
+        n: count(),
+      })
+      .from(articles)
+      .where(sql`${articles.createdAt} >= ${trendStart}`)
+      .groupBy(sql`to_char(${articles.createdAt}, 'YYYY-MM-DD')`),
+    db
+      .select({
+        d: sql<string>`to_char(${articleComments.createdAt}, 'YYYY-MM-DD')`,
+        n: count(),
+      })
+      .from(articleComments)
+      .where(sql`${articleComments.createdAt} >= ${trendStart}`)
+      .groupBy(sql`to_char(${articleComments.createdAt}, 'YYYY-MM-DD')`),
+    db
+      .select({
+        d: sql<string>`to_char(${messages.createdAt}, 'YYYY-MM-DD')`,
+        n: count(),
+      })
+      .from(messages)
+      .where(sql`${messages.createdAt} >= ${trendStart}`)
+      .groupBy(sql`to_char(${messages.createdAt}, 'YYYY-MM-DD')`),
   ])
 
   const a = articleAgg[0]
   const n = announcementAgg[0]
   const m = messageAgg[0]
+  const u = userAgg[0]
+  const cm = commentAgg[0]
+  const rp = reportAgg[0]
+
+  /*
+   * 补齐 14 天里没有数据的日子。
+   *
+   * 后端必须补零而不是交给前端：缺失的日期在折线图上会被连成一条直线，
+   * 让「那天没人评论」看起来像「那天数据丢了」。这里直接给出连续序列，
+   * 前端拿到就能画。
+   */
+  const dayKey = (d: Date) => {
+    const p = (v: number) => String(v).padStart(2, '0')
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  }
+
+  const articleByDay = new Map(articleTrend.map((r) => [r.d, Number(r.n)]))
+  const commentByDay = new Map(commentTrend.map((r) => [r.d, Number(r.n)]))
+  const messageByDay = new Map(messageTrend.map((r) => [r.d, Number(r.n)]))
+
+  const trend: Array<{ date: string; articles: number; comments: number; messages: number }> = []
+  for (let i = 0; i < 14; i++) {
+    const d = new Date(trendStart)
+    d.setDate(d.getDate() + i)
+    const key = dayKey(d)
+    trend.push({
+      date: key,
+      articles: articleByDay.get(key) ?? 0,
+      comments: commentByDay.get(key) ?? 0,
+      messages: messageByDay.get(key) ?? 0,
+    })
+  }
 
   return ok(c, {
     articles: {
@@ -146,6 +293,39 @@ adminRoutes.get('/stats', async (c) => {
       total: Number(m?.total ?? 0),
       pending: Number(m?.pending ?? 0),
     },
+    users: {
+      total: Number(u?.total ?? 0),
+      active: Number(u?.active ?? 0),
+      newThisWeek: Number(u?.newThisWeek ?? 0),
+    },
+    comments: {
+      total: Number(cm?.total ?? 0),
+      /*
+       * 名字叫 pending 但语义是「已发布的评论总数」——历史字段名，
+       * 前端导航红点用的是它。真正的待审核评论不存在（评论不做审核），
+       * 这里保留成已发布数，改字段名会牵动前端多处。
+       */
+      pending: Number(cm?.pending ?? 0),
+    },
+    forum: {
+      boards: Number(forumBoardAgg[0]?.total ?? 0),
+      topics: Number(forumTopicAgg[0]?.total ?? 0),
+      posts: Number(forumPostAgg[0]?.total ?? 0),
+      pendingReports: Number(rp?.pending ?? 0),
+    },
+    trend,
+    categoryDistribution: categoryDist.map((row) => ({
+      id: row.id,
+      name: row.name,
+      color: row.color ?? null,
+      count: Number(row.n ?? 0),
+    })),
+    topArticles: topArticles.map((row) => ({
+      id: row.id,
+      title: row.title,
+      slug: row.slug,
+      views: row.views,
+    })),
     recentArticles: recent.map((row) => ({
       id: row.id,
       title: row.title,

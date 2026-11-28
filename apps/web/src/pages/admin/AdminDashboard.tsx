@@ -62,20 +62,23 @@ function StatCard({
       )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs text-muted md:text-sm">{label}</p>
-        <p className="mt-0.5 text-xl font-semibold tabular-nums text-fg md:text-2xl">
-          {loading ? <span className="inline-block h-6 w-12 animate-pulse rounded bg-border" /> : value}
-        </p>
+        {/* 环形进度与数值同一行：若与整体并排，它会把下面的 sub 文字挤到省略号 */}
+        <div className="mt-0.5 flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate text-xl font-semibold tabular-nums text-fg md:text-2xl">
+            {loading ? <span className="inline-block h-6 w-12 animate-pulse rounded bg-border" /> : value}
+          </p>
+          {donut && !loading && (
+            <MiniDonut
+              value={donut.value}
+              total={donut.total}
+              label={donut.label}
+              color={ACCENT_RING[accent]}
+              size={40}
+            />
+          )}
+        </div>
         {sub && <p className="mt-0.5 truncate text-xs text-muted">{sub}</p>}
       </div>
-      {donut && !loading && (
-        <MiniDonut
-          value={donut.value}
-          total={donut.total}
-          label={donut.label}
-          color={ACCENT_RING[accent]}
-          size={48}
-        />
-      )}
     </div>
   )
 

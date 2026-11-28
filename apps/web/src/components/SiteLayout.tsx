@@ -102,7 +102,11 @@ export function SiteLayout() {
       >
         <div className="container-theme flex h-16 items-center gap-2 sm:gap-4">
           {/* 校徽 + 校名 */}
-          <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5" aria-label={`${settings.siteName} 首页`}>
+          <Link
+            to="/"
+            className="flex min-w-0 shrink items-center gap-2 sm:gap-2.5 lg:max-w-[22rem]"
+            aria-label={`${settings.siteName} 首页`}
+          >
             {settings.faviconUrl ? (
               <img src={settings.faviconUrl} alt="" className="h-8 w-8 rounded object-contain sm:h-9 sm:w-9" />
             ) : (
@@ -126,23 +130,30 @@ export function SiteLayout() {
           </Link>
 
           {/* 桌面端导航 */}
-          <nav className="ml-auto hidden min-w-0 items-center gap-0.5 lg:flex" aria-label="主导航">
+          {/*
+            导航项数量必须随宽度收敛：校名可能很长（如「江西师范大学附属中学赣江
+            创新研究院分校」），在 1280px 附近如果仍显示全部分类与单页，
+            导航会与右侧按钮组重叠。基础 4 项常驻，分类/单页留到 xl 再出现。
+          */}
+          <nav className="ml-auto hidden min-w-0 items-center gap-0.5 overflow-hidden lg:flex" aria-label="主导航">
             <NavItem to="/" exact>
               首页
             </NavItem>
             <NavItem to="/articles">全部文章</NavItem>
             <NavItem to="/announcements">通知公告</NavItem>
             <NavItem to="/forum">校园论坛</NavItem>
-            {categories.slice(0, 3).map((category) => (
-              <NavItem key={category.id} to={`/category/${category.slug}`}>
-                {category.name}
-              </NavItem>
-            ))}
-            {pages.slice(0, 2).map((page) => (
-              <NavItem key={page.id} to={`/${page.slug}`}>
-                {page.title}
-              </NavItem>
-            ))}
+            <span className="hidden items-center gap-0.5 2xl:flex">
+              {categories.slice(0, 3).map((category) => (
+                <NavItem key={category.id} to={`/category/${category.slug}`}>
+                  {category.name}
+                </NavItem>
+              ))}
+              {pages.slice(0, 2).map((page) => (
+                <NavItem key={page.id} to={`/${page.slug}`}>
+                  {page.title}
+                </NavItem>
+              ))}
+            </span>
           </nav>
 
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 lg:ml-0">

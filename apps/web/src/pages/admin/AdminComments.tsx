@@ -90,7 +90,7 @@ export default function AdminComments() {
   return (
     <div className="space-y-4">
       <div>
-        <Breadcrumbs items={[{ label: '评论管理' }]} />
+        <Breadcrumbs items={[{ label: '后台', to: '/admin' }, { label: '评论管理' }]} />
         <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-lg font-semibold text-fg md:text-xl">评论管理</h1>

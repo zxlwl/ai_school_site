@@ -416,18 +416,31 @@ export function Badge({
   )
 }
 
-export function StatusBadge({ published, featured, pinned }: { published: boolean; featured?: boolean; pinned?: boolean }) {
+export function StatusBadge({
+  published,
+  featured,
+  pinned,
+  scheduled,
+}: {
+  published: boolean
+  featured?: boolean
+  pinned?: boolean
+  /** 已发布但发布时间在未来 —— 前台暂时看不到 */
+  scheduled?: boolean
+}) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <span
         className={cn(
           'badge-theme',
-          published
-            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
-            : 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+          scheduled
+            ? 'bg-sky-500/12 text-sky-700 dark:text-sky-400'
+            : published
+              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+              : 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
         )}
       >
-        {published ? '已发布' : '草稿'}
+        {scheduled ? '定时发布' : published ? '已发布' : '草稿'}
       </span>
       {featured && <span className="badge-theme bg-primary/12 text-primary">推荐</span>}
       {pinned && <span className="badge-theme bg-red-500/12 text-red-600 dark:text-red-400">置顶</span>}

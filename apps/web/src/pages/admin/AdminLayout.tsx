@@ -10,6 +10,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   ExternalLink,
   FileText,
+  Flag,
   FolderTree,
   GraduationCap,
   Image as ImageIcon,
@@ -38,6 +39,7 @@ const NAV_ITEMS = [
   { to: '/admin/pages', label: '单页管理', icon: ImageIcon },
   { to: '/admin/messages', label: '访客留言', icon: MessageSquare },
   { to: '/admin/forum', label: '论坛管理', icon: MessagesSquare },
+  { to: '/admin/reports', label: '举报处理', icon: Flag, ownerOnly: true },
   { to: '/admin/appearance', label: '外观主题', icon: Palette },
   { to: '/admin/settings', label: '系统设置', icon: SettingsIcon },
   // 仅超级管理员可见。注意：隐藏只是体验，真正的拦截在服务端。

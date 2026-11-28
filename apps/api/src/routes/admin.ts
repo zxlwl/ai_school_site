@@ -19,6 +19,7 @@ import {
   pages,
 } from '../db/schema'
 import { getSettings, updateSettings } from '../lib/settings-service'
+import { isScheduled } from '../lib/visibility'
 import {
   fail,
   iso,
@@ -181,7 +182,11 @@ adminRoutes.get('/articles', async (c) => {
   }
   if (q.search) {
     const term = `%${q.search.trim()}%`
-    const clause = or(ilike(articles.title, term), ilike(articles.excerpt, term))
+    const clause = or(
+      ilike(articles.title, term),
+      ilike(articles.excerpt, term),
+      ilike(articles.content, term),
+    )
     if (clause) filters.push(clause)
   }
 
@@ -200,6 +205,7 @@ adminRoutes.get('/articles', async (c) => {
   ])
 
   const total = Number(totalRows[0]?.value ?? 0)
+  const now = new Date()
 
   return ok(c, {
     items: rows.map(({ article, category }) => ({
@@ -215,6 +221,11 @@ adminRoutes.get('/articles', async (c) => {
       views: article.views,
       author: article.author,
       publishedAt: iso(article.publishedAt),
+      /**
+       * 到点才上线的稿子。后台要能一眼看出「已发布但还没亮相」，
+       * 否则编辑会以为发布失败、反复点保存。
+       */
+      scheduled: isScheduled(article.publishedAt, article.status, now),
       createdAt: iso(article.createdAt)!,
       updatedAt: iso(article.updatedAt)!,
       category: category
@@ -256,6 +267,7 @@ adminRoutes.get('/articles/:id', async (c) => {
   return ok(c, {
     ...article,
     publishedAt: iso(article.publishedAt),
+    scheduled: isScheduled(article.publishedAt, article.status),
     createdAt: iso(article.createdAt)!,
     updatedAt: iso(article.updatedAt)!,
     category: category

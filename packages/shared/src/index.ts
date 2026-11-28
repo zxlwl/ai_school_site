@@ -85,6 +85,13 @@ export interface Article {
   publishedAt: string | null
   createdAt: string
   updatedAt: string
+  /**
+   * 已发布但还没到 publishedAt（定时发布）。
+   *
+   * 只有后台接口会返回这个字段，前台看不到 —— 排期的稿子对公众
+   * 完全不存在。后台用它显示「定时」徽章，避免编辑误以为发布失败。
+   */
+  scheduled?: boolean
   /** 关联分类（详情/列表接口附带） */
   category?: Category | null
 }
@@ -107,7 +114,7 @@ export interface ArticleQuery {
   pageSize?: number
   /** 按分类 slug 过滤 */
   category?: string
-  /** 关键词搜索标题与摘要 */
+  /** 关键词搜索标题、摘要与正文 */
   search?: string
   /** 是否置顶 */
   featured?: boolean
@@ -569,6 +576,107 @@ export interface ForumTopicModerationInput {
   locked?: boolean
   status?: ForumTopicStatus
   boardId?: number
+}
+
+/* ------------------------------------------------------------------ */
+/* 举报                                                                */
+/* ------------------------------------------------------------------ */
+
+/** 被举报对象的类型 */
+export type ReportTargetType = 'topic' | 'post'
+
+export const REPORT_TARGET_TYPES: ReportTargetType[] = ['topic', 'post']
+
+/**
+ * 举报理由。
+ *
+ * 用固定枚举而不是自由文本：自由文本里既有「广告」这种真的理由，
+ * 也有大量情绪化内容，后台无法据此分优先级。detail 留给补充说明。
+ */
+export type ReportReason =
+  | 'spam'
+  | 'abuse'
+  | 'porn'
+  | 'illegal'
+  | 'off_topic'
+  | 'other'
+
+export const REPORT_REASONS: ReportReason[] = [
+  'spam',
+  'abuse',
+  'porn',
+  'illegal',
+  'off_topic',
+  'other',
+]
+
+export const REPORT_REASON_LABEL: Record<ReportReason, string> = {
+  spam: '广告或刷屏',
+  abuse: '辱骂、人身攻击',
+  porn: '色情或不雅内容',
+  illegal: '违法违规',
+  off_topic: '与版块主题无关',
+  other: '其他',
+}
+
+/** 'pending' 待处理 | 'resolved' 已处理 | 'rejected' 不予处理 */
+export type ReportStatus = 'pending' | 'resolved' | 'rejected'
+
+export const REPORT_STATUSES: ReportStatus[] = ['pending', 'resolved', 'rejected']
+
+export const REPORT_STATUS_LABEL: Record<ReportStatus, string> = {
+  pending: '待处理',
+  resolved: '已处理',
+  rejected: '已驳回',
+}
+
+/** 提交举报 */
+export interface ReportInput {
+  targetType: ReportTargetType
+  targetId: number
+  reason: ReportReason
+  detail?: string | null
+}
+
+/** 后台看到的举报条目（附被举报内容的摘要，省去逐条点开） */
+export interface ForumReport {
+  id: number
+  targetType: ReportTargetType
+  targetId: number
+  topicId: number | null
+  reason: ReportReason
+  detail: string | null
+  status: ReportStatus
+  createdAt: string
+  handledAt: string | null
+  /** 举报人 */
+  reporter: ForumAuthor
+  /** 被举报内容的预览；内容已被删除时为 null */
+  target: {
+    /** 主题标题，或回复所在主题的标题 */
+    topicTitle: string
+    /** 主题 slug，便于后台直接跳转 */
+    topicSlug: string | null
+    /** 回复正文预览；举报主题时为 null */
+    content: string | null
+    /** 作者显示名 */
+    authorName: string | null
+    /** 该内容是否已不存在（被删除） */
+    missing: boolean
+  } | null
+}
+
+/** 后台处理举报 */
+export interface ReportResolveInput {
+  /** 'resolved' 表示认可举报并已处置，'rejected' 表示不予处理 */
+  status: Extract<ReportStatus, 'resolved' | 'rejected'>
+  /** 处理备注，可选 */
+  note?: string | null
+  /**
+   * 是否同时隐藏被举报的内容。
+   * 与 status 分开是因为「驳回举报」也可能需要隐藏（比如举报理由不对但内容确实违规）。
+   */
+  hideTarget?: boolean
 }
 
 /* ------------------------------------------------------------------ */

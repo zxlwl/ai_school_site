@@ -1,7 +1,8 @@
 /**
  * 公开接口 — 无需登录，供官网前端消费。
  *
- * 所有查询强制限定 status = 'published'，草稿绝不会泄漏到前台。
+ * 所有查询强制限定「对公众可见」（见 lib/visibility.ts）：
+ * 草稿不会泄漏，定时稿也要到 publishedAt 之后才出现。
  */
 
 import { Hono } from 'hono'
@@ -10,6 +11,7 @@ import type { Category, ContentStatus } from '@school/shared'
 import { getDb } from '../db/client'
 import { announcements, articles, categories, messages, pages } from '../db/schema'
 import { getSettings } from '../lib/settings-service'
+import { publishedArticleFilter } from '../lib/visibility'
 import { fail, iso, ok, parseIntParam, parseBoolParam, readJson } from '../lib/utils'
 
 export const publicRoutes = new Hono()
@@ -109,7 +111,7 @@ publicRoutes.get('/categories', async (c) => {
     .from(categories)
     .leftJoin(
       articles,
-      and(eq(articles.categoryId, categories.id), eq(articles.status, 'published')),
+      and(eq(articles.categoryId, categories.id), publishedArticleFilter()),
     )
     .groupBy(categories.id)
     .orderBy(asc(categories.sortOrder), asc(categories.id))
@@ -131,7 +133,10 @@ publicRoutes.get('/articles', async (c) => {
   const featured = parseBoolParam(q.featured)
   const sort = q.sort ?? 'latest'
 
-  const filters = [eq(articles.status, 'published')]
+  /** 搜索词（带 % 通配符），供 WHERE 与排序共用 */
+  let searchTerm: string | null = null
+
+  const filters = [publishedArticleFilter()]
 
   if (q.category) {
     const cat = await db
@@ -146,8 +151,19 @@ publicRoutes.get('/articles', async (c) => {
   }
 
   if (q.search) {
-    const term = `%${q.search.trim()}%`
-    const searchClause = or(ilike(articles.title, term), ilike(articles.excerpt, term))
+    searchTerm = `%${q.search.trim()}%`
+    /*
+     * 搜索覆盖正文。
+     *
+     * 之前只查 title/excerpt，用户搜正文里的词（比如某位老师的名字、
+     * 某个活动细节）永远搜不到——而这恰恰是最常见的搜索意图。
+     * 标题命中的结果应当排在前面，见下方 finalOrder 的处理。
+     */
+    const searchClause = or(
+      ilike(articles.title, searchTerm),
+      ilike(articles.excerpt, searchTerm),
+      ilike(articles.content, searchTerm),
+    )
     if (searchClause) filters.push(searchClause)
   }
 
@@ -169,7 +185,18 @@ publicRoutes.get('/articles', async (c) => {
   })()
 
   // 置顶文章始终排在最前（除按标题排序外）
-  const finalOrder = sort === 'title' ? orderBy : [desc(articles.featured), ...orderBy]
+  const baseOrder = sort === 'title' ? orderBy : [desc(articles.featured), ...orderBy]
+
+  /*
+   * 有搜索词时，标题命中的排在正文命中的前面。
+   *
+   * 只按时间排序的话，搜「运动会」会把三个月前某篇文章正文里顺带提到
+   * 一句的结果排在真正的《秋季运动会开幕》之前——用户会觉得搜索是坏的。
+   * CASE 把标题命中加权到最前，其余仍保持原排序。
+   */
+  const finalOrder = searchTerm
+    ? [sql`case when ${articles.title} ilike ${searchTerm} then 0 else 1 end`, ...baseOrder]
+    : baseOrder
 
   const [rows, totalRows] = await Promise.all([
     db
@@ -206,7 +233,7 @@ publicRoutes.get('/articles/:slug', async (c) => {
     .select({ article: articles, category: categories })
     .from(articles)
     .leftJoin(categories, eq(articles.categoryId, categories.id))
-    .where(and(eq(articles.slug, slug), eq(articles.status, 'published')))
+    .where(and(eq(articles.slug, slug), publishedArticleFilter()))
     .limit(1)
 
   if (rows.length === 0) {
@@ -237,7 +264,7 @@ publicRoutes.get('/articles/:slug', async (c) => {
         .from(articles)
         .where(
           and(
-            eq(articles.status, 'published'),
+            publishedArticleFilter(),
             eq(articles.categoryId, article.categoryId),
             sql`${articles.id} <> ${article.id}`,
           ),
@@ -338,7 +365,7 @@ publicRoutes.get('/home', async (c) => {
           .select({ article: articles, category: categories })
           .from(articles)
           .leftJoin(categories, eq(articles.categoryId, categories.id))
-          .where(and(eq(articles.status, 'published'), eq(articles.featured, true)))
+          .where(and(publishedArticleFilter(), eq(articles.featured, true)))
           .orderBy(desc(articles.publishedAt))
           .limit(config.featuredCount)
       : Promise.resolve([]),
@@ -347,7 +374,7 @@ publicRoutes.get('/home', async (c) => {
       .select({ article: articles, category: categories })
       .from(articles)
       .leftJoin(categories, eq(articles.categoryId, categories.id))
-      .where(eq(articles.status, 'published'))
+      .where(publishedArticleFilter())
       .orderBy(desc(articles.publishedAt), desc(articles.id))
       .limit(8),
 
@@ -370,7 +397,7 @@ publicRoutes.get('/home', async (c) => {
           .from(categories)
           .leftJoin(
             articles,
-            and(eq(articles.categoryId, categories.id), eq(articles.status, 'published')),
+            and(eq(articles.categoryId, categories.id), publishedArticleFilter()),
           )
           .groupBy(categories.id)
           .orderBy(asc(categories.sortOrder), asc(categories.id))

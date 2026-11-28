@@ -241,6 +241,29 @@ const STATEMENTS = [
   `create index if not exists forum_posts_topic_idx on forum_posts (topic_id, status, created_at)`,
   `create index if not exists forum_posts_author_idx on forum_posts (author_id)`,
 
+  /* 论坛：举报 ---------------------------------------------------- */
+  /*
+   * 不设外键指向被举报的内容：内容被删除后举报记录要留档，
+   * 否则管理员事后查不到「这条内容曾被举报过」。
+   */
+  `create table if not exists forum_reports (
+     id serial primary key,
+     target_type varchar(8) not null,
+     target_id integer not null,
+     topic_id integer,
+     reporter_id integer not null references users(id) on delete cascade,
+     reason varchar(32) not null,
+     detail text,
+     status varchar(16) not null default 'pending',
+     handled_by integer,
+     handled_at timestamptz,
+     created_at timestamptz not null default now()
+   )`,
+  `create unique index if not exists forum_reports_unique_idx
+     on forum_reports (reporter_id, target_type, target_id)`,
+  `create index if not exists forum_reports_status_idx on forum_reports (status, created_at)`,
+  `create index if not exists forum_reports_target_idx on forum_reports (target_type, target_id)`,
+
   /* 老库升级：以下语句在表已存在时补齐新增列（重复执行安全） ------- */
   `alter table pages add column if not exists summary text`,
   `alter table messages add column if not exists updated_at timestamptz not null default now()`,
@@ -253,6 +276,15 @@ const STATEMENTS = [
   `alter table admins add column if not exists role varchar(16) not null default 'owner'`,
   `alter table admins add column if not exists active boolean not null default true`,
   `create index if not exists admins_role_idx on admins (role)`,
+
+  /* 登录失败锁定（老库升级）-------------------------------------- */
+  /*
+   * 计数放数据库而不是进程内存：Serverless 每个实例独立、冷启动归零，
+   * 内存计数在 Vercel 上等于没有。
+   */
+  `alter table admins add column if not exists failed_attempts integer not null default 0`,
+  `alter table admins add column if not exists locked_until timestamptz`,
+  `alter table admins add column if not exists last_failed_at timestamptz`,
 ]
 
 async function main() {

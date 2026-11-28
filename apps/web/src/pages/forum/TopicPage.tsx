@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   CornerDownRight,
   Eye,
+  Flag,
   Lock,
   MessageSquare,
   MessageSquareReply,
@@ -18,11 +19,12 @@ import {
   Send,
   Trash2,
 } from 'lucide-react'
-import type { ForumPost, ForumTopic } from '@school/shared'
+import type { ForumPost, ForumTopic, ReportTargetType } from '@school/shared'
 import { formatDateCN } from '@school/shared'
 import { ApiError, accountApi, forumApi } from '../../lib/api'
 import { useAsync } from '../../lib/hooks'
 import { Markdown } from '../../components/markdown'
+import { ReportDialog } from '../../components/ReportDialog'
 import {
   Breadcrumbs,
   EmptyState,
@@ -49,6 +51,13 @@ export function TopicPage() {
   const [replyTo, setReplyTo] = useState<{ id: number; name: string } | null>(null)
   const [sending, setSending] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  /* 举报弹窗的当前目标；null 表示关闭 */
+  const [report, setReport] = useState<{
+    type: ReportTargetType
+    id: number
+    label: string
+  } | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -166,6 +175,20 @@ export function TopicPage() {
               <MessageSquare size={11} aria-hidden />
               {topic.replyCount}
             </span>
+
+            {/* 举报入口只在登录后出现：未登录提交必然 401，提前藏起来更清楚 */}
+            {me && me.id !== topic.author.id && (
+              <button
+                type="button"
+                onClick={() =>
+                  setReport({ type: 'topic', id: topic.id, label: `主题「${topic.title}」` })
+                }
+                className="ml-auto inline-flex items-center gap-1 rounded px-1.5 py-1 text-[11px] text-muted transition-colors hover:text-red-500"
+              >
+                <Flag size={11} aria-hidden />
+                举报
+              </button>
+            )}
           </div>
         </header>
         <div className="px-5 py-5">
@@ -194,7 +217,15 @@ export function TopicPage() {
                   key={post.id}
                   post={post}
                   canDelete={Boolean(me) && me!.id === post.author.id}
+                  canReport={Boolean(me) && me!.id !== post.author.id}
                   onReply={() => onReply(post)}
+                  onReport={() =>
+                    setReport({
+                      type: 'post',
+                      id: post.id,
+                      label: `回复 #${post.id}（${post.author.displayName}）`,
+                    })
+                  }
                   onDeleted={() => reload()}
                 />
               ))}
@@ -271,6 +302,16 @@ export function TopicPage() {
           </div>
         )}
       </section>
+
+      {report && (
+        <ReportDialog
+          open
+          targetType={report.type}
+          targetId={report.id}
+          targetLabel={report.label}
+          onClose={() => setReport(null)}
+        />
+      )}
     </div>
   )
 }
@@ -278,12 +319,16 @@ export function TopicPage() {
 function PostCard({
   post,
   canDelete,
+  canReport,
   onReply,
+  onReport,
   onDeleted,
 }: {
   post: ForumPost
   canDelete: boolean
+  canReport: boolean
   onReply: () => void
+  onReport: () => void
   onDeleted: () => void
 }) {
   const [deleting, setDeleting] = useState(false)
@@ -318,6 +363,16 @@ function PostCard({
             <MessageSquareReply size={12} aria-hidden />
             回复
           </button>
+          {canReport && (
+            <button
+              type="button"
+              onClick={onReport}
+              className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[11px] text-muted transition-colors hover:text-red-500"
+            >
+              <Flag size={12} aria-hidden />
+              举报
+            </button>
+          )}
           {canDelete && (
             <button
               type="button"

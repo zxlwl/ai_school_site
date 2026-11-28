@@ -138,6 +138,10 @@ import type {
   ForumTopicInput,
   ForumTopicStatus,
   ForumTopicSummary,
+  ForumReport,
+  ReportInput,
+  ReportResolveInput,
+  ReportStatus,
 } from '@school/shared'
 
 function toQuery(params: Record<string, unknown> | undefined): string {
@@ -346,6 +350,27 @@ export const forumApi = {
     api.post<{ post: ForumPost }>(`/forum/topics/${topicId}/replies`, payload),
 
   deletePost: (id: number) => api.delete<{ ok: true }>(`/forum/posts/${id}`),
+
+  report: (payload: ReportInput) => api.post<{ id: number }>('/forum/reports', payload),
+}
+
+/* ---------------------------- 举报（后台） -------------------------- */
+
+export interface AdminReportsPage {
+  items: ForumReport[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+  pendingCount: number
+}
+
+export const adminReportApi = {
+  list: (query?: { page?: number; pageSize?: number; status?: string }) =>
+    api.get<AdminReportsPage>(`/admin/reports${toQuery(query)}`),
+
+  resolve: (id: number, payload: ReportResolveInput) =>
+    api.post<{ ok: true }>(`/admin/reports/${id}/resolve`, payload),
 }
 
 /* ---------------------------- 论坛（后台） -------------------------- */

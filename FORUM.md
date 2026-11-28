@@ -264,7 +264,7 @@ create index forum_topics_search_idx on forum_topics using gin (search_vector);
 |---|---|---|---|
 | 1 | 表结构 + 版块/主题/回复的读写接口 + 基础页面 | 能发帖、能看帖 | ✅ 已完成 |
 | 2 | 管理端：版块管理、置顶/锁定/隐藏 | 能管内容 | ✅ 已完成 |
-| 3 | 举报 + 禁言 + 频率限制 | 能管人 | ⚠ 部分（禁言/频率限制已完成，举报未做） |
+| 3 | 举报 + 禁言 + 频率限制 | 能管人 | ✅ 已完成 |
 | 4 | 全文搜索 + 楼中楼 + 通知 | 体验完善 | ❌ 未做 |
 
 **每批都能独立上线**，不要一次性憋大版本。
@@ -290,12 +290,14 @@ create index forum_topics_search_idx on forum_topics using gin (search_vector);
 
 | 模块 | 文件 | 说明 |
 |---|---|---|
-| 数据表 | `apps/api/src/db/schema.ts` | `forum_boards` / `forum_topics` / `forum_posts` 三张表（举报表未建） |
+| 数据表 | `apps/api/src/db/schema.ts` | `forum_boards` / `forum_topics` / `forum_posts` / `forum_reports` 四张表 |
 | 公开接口 | `apps/api/src/routes/forum.ts` | `GET /boards`、`GET /boards/:slug/topics`、`GET /topics/:slug`、`GET /recent` |
 | 会员接口 | 同上 | `POST /topics`、`PATCH /topics/:id`、`DELETE /topics/:id`、`POST /topics/:id/replies`、`DELETE /posts/:id` |
+| 举报接口 | `apps/api/src/routes/reports.ts` | `POST /forum/reports`（会员）、`GET /admin/reports` + `POST /admin/reports/:id/resolve`（owner） |
 | 管理接口 | `apps/api/src/routes/admin-forum.ts` | 版块增删改、主题置顶/锁定/隐藏、帖子隐藏 |
 | 前端页面 | `apps/web/src/pages/forum/` | `ForumHomePage` / `BoardPage` / `TopicPage` / `NewTopicPage` |
-| 管理后台 | `apps/web/src/pages/admin/AdminForum.tsx` | 版块与主题管理 |
+| 举报组件 | `apps/web/src/components/ReportDialog.tsx` | 主题与回复都可举报，选理由 + 补充说明 |
+| 管理后台 | `apps/web/src/pages/admin/AdminForum.tsx`、`AdminReports.tsx` | 版块与主题管理；举报处理（待处理红点、内容预览、一键隐藏） |
 | 演示数据 | `scripts/seed-forum-demo.mjs` | 4 个版块 + 6 个主题 + 9 条回复（幂等） |
 
 **与设计不一致的地方（实现时按实际调整）：**
@@ -309,13 +311,20 @@ create index forum_topics_search_idx on forum_topics using gin (search_vector);
    slug 由标题生成（中文标题会保留中文字符，URL 中显示为百分号编码但地址栏可读）。
 4. **频率限制用数据库计数** —— 符合设计文档 4.1 的结论；serverless 下内存计数无效。
 5. **待审核（`needsReview`）已实现** —— 版块可开启，开启后新主题 `status='pending'`。
+6. **举报表结构与设计不同** —— `forum_reports` 实际是 `target_type` / `target_id` / `topic_id`（冗余，
+   便于跳转）/ `reporter_id` / `reason` / `detail` / `status`（`pending` | `resolved` | `rejected`）/
+   `handled_by` / `handled_at` / `created_at`。**没有指向被举报内容的外键**：内容删掉后举报记录
+   仍要留档，否则「处理过什么」查不清。理由枚举是 `spam|abuse|porn|illegal|off_topic|other`。
+7. **处理举报时内容隐藏与状态标记分两步** —— 先隐藏内容、再标记已处理，顺序反了会在隐藏失败时
+   留下「已处理但内容还在」的假成功。
+8. **楼中楼已实现** —— `forum_posts.reply_to` 指向同主题下的另一条回复。发帖时会校验被回复的帖子
+   确实属于本主题（否则能把别的主题串进来），详情页批量补全被回复者姓名。是「引用一楼」而非
+   无限嵌套树，这样列表渲染仍是平的，不会出现缩进失控。
 
 **未实现（设计里有、代码里没有）：**
 
-- `forum_reports` 举报功能（表也没建）
 - 全文搜索（`/api/forum/search`）
-- 楼中楼（`reply_to` 字段存在但未使用）
-- 站内通知
+- 站内通知（新回复提醒）
 
 ---
 

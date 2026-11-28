@@ -17,7 +17,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { deriveExcerpt } from '@school/shared'
+import { deriveExcerpt, formatDateCN } from '@school/shared'
 import { ApiError, adminApi } from '../../lib/api'
 import { useAsync, useCategories } from '../../lib/hooks'
 import { Markdown } from '../../components/markdown'
@@ -413,7 +413,10 @@ export default function AdminArticleEdit() {
                 </select>
               </Field>
 
-              <Field label="发布时间" hint="留空则使用当前时间">
+              <Field
+                label="发布时间"
+                hint="留空则使用当前时间；填未来时间即为定时发布，到点自动上线"
+              >
                 <input
                   type="datetime-local"
                   className="input-theme"
@@ -421,6 +424,16 @@ export default function AdminArticleEdit() {
                   onChange={(event) => update('publishedAt', event.target.value)}
                 />
               </Field>
+
+              {/* 选了未来时间时给一句明确提示，避免以为稿子已经上线 */}
+              {form.status === 'published' &&
+                form.publishedAt &&
+                new Date(form.publishedAt).getTime() > Date.now() && (
+                  <div className="rounded-theme border border-sky-500/30 bg-sky-500/8 px-3 py-2 text-xs leading-relaxed text-sky-700 dark:text-sky-400">
+                    这是定时发布：文章会在 {formatDateCN(new Date(form.publishedAt).toISOString())}{' '}
+                    自动对访客可见，在此之前只有后台能看到。
+                  </div>
+                )}
 
               <Field label="文章链接（slug）" hint="留空自动生成">
                 <input

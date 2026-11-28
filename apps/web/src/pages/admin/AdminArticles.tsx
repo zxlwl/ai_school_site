@@ -255,7 +255,10 @@ export default function AdminArticles() {
                       )}
                     </td>
                     <td className="px-3 py-3">
-                      <StatusBadge published={article.status === 'published'} />
+                      <StatusBadge
+                        published={article.status === 'published'}
+                        scheduled={article.scheduled}
+                      />
                     </td>
                     <td className="px-3 py-3 text-muted">{article.views}</td>
                     <td className="px-3 py-3 text-xs text-muted">

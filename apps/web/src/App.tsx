@@ -44,6 +44,7 @@ const AdminMessages = lazy(() => import('./pages/admin/AdminMessages'))
 const AdminAppearance = lazy(() => import('./pages/admin/AdminAppearance'))
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'))
 const AdminAccounts = lazy(() => import('./pages/admin/AdminAccounts'))
+const AdminReports = lazy(() => import('./pages/admin/AdminReports'))
 const AdminForum = lazy(() =>
   import('./pages/admin/AdminForum').then((m) => ({ default: m.AdminForum })),
 )
@@ -89,6 +90,7 @@ export default function App() {
             <Route path="appearance" element={<AdminAppearance />} />
             <Route path="settings" element={<AdminSettings />} />
             <Route path="accounts" element={<AdminAccounts />} />
+            <Route path="reports" element={<AdminReports />} />
             <Route path="forum" element={<AdminForum />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>

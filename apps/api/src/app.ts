@@ -10,6 +10,7 @@ import { secureHeaders } from 'hono/secure-headers'
 import { adminRoutes } from './routes/admin'
 import { adminAccountRoutes } from './routes/admin-accounts'
 import { adminForumRoutes } from './routes/admin-forum'
+import { adminReportRoutes, reportRoutes } from './routes/reports'
 import { accountRoutes } from './routes/account'
 import { authRoutes } from './routes/auth'
 import { forumRoutes } from './routes/forum'
@@ -164,10 +165,22 @@ export function createApp() {
   /* 论坛管理同理：必须在 adminRoutes 之前，才能先做角色判定 */
   app.route('/api/admin/forum', adminForumRoutes)
 
+  /* 举报处理：同样要在 adminRoutes 之前 */
+  app.route('/api/admin/reports', adminReportRoutes)
+
   app.route('/api/admin', adminRoutes)
 
   /* 会员（前台）账号 */
   app.route('/api/account', accountRoutes)
+
+  /*
+   * 举报必须挂在 /api/forum 之前。
+   *
+   * forumRoutes 内部有 `GET /topics/:slug` 之类的通配段，虽然路径不同，
+   * 但挂在后面会多走一次子路由匹配；更关键的是语义上举报属于论坛的
+   * 子资源，先注册能保证它不被论坛自身的兜底逻辑拦下。
+   */
+  app.route('/api/forum/reports', reportRoutes)
 
   /* 论坛（公开读 + 会员写） */
   app.route('/api/forum', forumRoutes)

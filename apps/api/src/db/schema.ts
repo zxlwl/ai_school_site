@@ -40,6 +40,22 @@ export const admins = pgTable(
     role: varchar('role', { length: 16 }).notNull().default('owner'),
     /** 停用后无法登录，但记录保留（比直接删除安全，避免误删后无据可查） */
     active: boolean('active').notNull().default(true),
+    /**
+     * 连续登录失败次数，用于暴力破解防护。
+     *
+     * 放在数据库而不是内存：serverless 每次请求可能落在不同实例上，
+     * 内存计数既不共享也会在冷启动后归零，等于没有防护。
+     */
+    failedAttempts: integer('failed_attempts').notNull().default(0),
+    /** 锁定截止时间。在此之前拒绝登录（密码正确也拒绝，避免被用来试探）。 */
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+    /**
+     * 上次失败时刻，用于滑动窗口。
+     *
+     * 没有这个字段时，「连续失败」会变成「累计失败」：三个月前手滑 4 次、
+     * 今天再错 1 次就被锁 15 分钟，用户完全无法理解。
+     */
+    lastFailedAt: timestamp('last_failed_at', { withTimezone: true }),
     /** 仍使用初始密码时为 true，后台会持续提示修改 */
     mustChangePassword: boolean('must_change_password').notNull().default(false),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
@@ -340,6 +356,49 @@ export const forumPosts = pgTable(
 )
 
 /* ------------------------------------------------------------------ */
+/* 举报                                                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 内容举报。
+ *
+ * 设计要点：
+ * - 主题和回复共用一张表，用 targetType + targetId 多态指向。
+ *   不建两张表是因为举报的处置流程完全相同（审核→隐藏/删除/驳回），
+ *   两张表会把后台列表、计数、权限校验全部写两遍。
+ * - 不设外键：被举报内容可能已被删除，外键级联会把举报记录一起带走，
+ *   而「这条内容被举报过、后来被删了」正是需要留档的信息。
+ * - 同一用户对同一内容只能举报一次（唯一索引），避免刷举报把内容顶下去。
+ */
+export const forumReports = pgTable(
+  'forum_reports',
+  {
+    id: serial('id').primaryKey(),
+    /** 'topic' | 'post' */
+    targetType: varchar('target_type', { length: 16 }).notNull(),
+    targetId: integer('target_id').notNull(),
+    /** 冗余存一份主题 ID，方便后台直接跳转，省一次查询 */
+    topicId: integer('topic_id'),
+    reporterId: integer('reporter_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    reason: varchar('reason', { length: 32 }).notNull(),
+    detail: text('detail'),
+    /** 'pending' | 'resolved' | 'rejected' */
+    status: varchar('status', { length: 16 }).notNull().default('pending'),
+    /** 处理人（管理员）与处理备注 */
+    handledBy: integer('handled_by'),
+    handledAt: timestamp('handled_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('forum_reports_unique_idx').on(table.reporterId, table.targetType, table.targetId),
+    index('forum_reports_status_idx').on(table.status, table.createdAt),
+    index('forum_reports_target_idx').on(table.targetType, table.targetId),
+  ],
+)
+
+/* ------------------------------------------------------------------ */
 /* 类型导出                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -355,3 +414,4 @@ export type MessageRow = typeof messages.$inferSelect
 export type ForumBoardRow = typeof forumBoards.$inferSelect
 export type ForumTopicRow = typeof forumTopics.$inferSelect
 export type ForumPostRow = typeof forumPosts.$inferSelect
+export type ForumReportRow = typeof forumReports.$inferSelect

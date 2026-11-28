@@ -8,8 +8,15 @@ import type { Article } from '@school/shared'
 import { formatDateCN } from '@school/shared'
 import { cn } from './ui'
 
-/** 无封面图时用标题首字生成一个色块，避免列表出现空洞 */
-function PlaceholderCover({ title, seed }: { title: string; seed: number }) {
+/**
+ * 无封面图时的占位封面。
+ *
+ * 这里刻意不用「标题首字」：真实标题常以「我校」「关于」开头，
+ * 取首字只会得到一个毫无信息量的「我」或「关」，整块封面显得像坏图。
+ * 改用分类名首字（校园新闻→校、通知公告→通），既稳定又有辨识度；
+ * 再叠一层斜纹，让纯色块看起来是设计过的，而不是图片加载失败。
+ */
+function PlaceholderCover({ label, seed }: { label: string; seed: number }) {
   const palettes = [
     'linear-gradient(135deg, #2563eb, #0ea5e9)',
     'linear-gradient(135deg, #059669, #34d399)',
@@ -21,12 +28,15 @@ function PlaceholderCover({ title, seed }: { title: string; seed: number }) {
   const background = palettes[seed % palettes.length]
 
   return (
-    <div
-      className="flex h-full w-full items-center justify-center text-3xl font-bold text-white/95"
-      style={{ background }}
-      aria-hidden
-    >
-      {title.slice(0, 1)}
+    <div className="relative flex h-full w-full items-center justify-center" style={{ background }} aria-hidden>
+      <div
+        className="absolute inset-0 opacity-25"
+        style={{
+          backgroundImage:
+            'repeating-linear-gradient(45deg, rgba(255,255,255,.35) 0 2px, transparent 2px 14px)',
+        }}
+      />
+      <span className="relative text-3xl font-bold text-white/95 drop-shadow-sm">{label}</span>
     </div>
   )
 }
@@ -55,7 +65,7 @@ export function ArticleCard({ article, layout = 'grid' }: { article: Article; la
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
-          <PlaceholderCover title={article.title} seed={article.id} />
+          <PlaceholderCover label={article.category?.name.slice(0, 1) ?? article.title.slice(0, 1)} seed={article.id} />
         )}
       </Link>
 

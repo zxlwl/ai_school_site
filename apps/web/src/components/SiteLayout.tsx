@@ -19,6 +19,67 @@ interface NavData {
   siteName: string
 }
 
+/**
+ * 校徽。faviconUrl 优先，否则用 logoText 缩写做色块。
+ *
+ * logoText 常是「赣创院」这类 2~4 字缩写。三个汉字挤在一行的小方块里
+ * 字号只能压到 9~10px，糊成一团认不出字，所以按字数折行：
+ * 1 字一行、2 字一行、3 字折成「上二下一」、4 字折成「上二下二」。
+ * 折行后每行字号能到 11~13px，明显更清楚。
+ */
+function SiteLogo({
+  settings,
+  size,
+  className,
+}: {
+  settings: SiteSettings
+  size: number
+  className?: string
+}) {
+  const iconSize = Math.round(size * 0.56)
+
+  if (settings.faviconUrl) {
+    return (
+      <img
+        src={settings.faviconUrl}
+        alt=""
+        className={cn('rounded object-contain', className)}
+        style={{ width: size, height: size }}
+      />
+    )
+  }
+
+  const text = settings.logoText ?? ''
+  const rows =
+    text.length <= 2
+      ? text
+        ? [text]
+        : []
+      : text.length === 3
+        ? [text.slice(0, 2), text.slice(2)]
+        : [text.slice(0, 2), text.slice(2, 4)]
+  const rowFontSize = text.length <= 1 ? size * 0.5 : text.length === 2 ? size * 0.4 : size * 0.36
+
+  return (
+    <span
+      className={cn('flex items-center justify-center overflow-hidden rounded-theme', className)}
+      style={{ width: size, height: size, backgroundColor: 'var(--c-primary)', color: 'var(--c-primary-fg)' }}
+    >
+      {rows.length === 0 ? (
+        <GraduationCap size={iconSize} />
+      ) : (
+        <span className="flex flex-col items-center leading-none tracking-tight">
+          {rows.map((row, index) => (
+            <span key={index} style={{ fontSize: rowFontSize }} className="whitespace-nowrap font-semibold">
+              {row}
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  )
+}
+
 export function SiteLayout() {
   const { data: settings, loading } = useSiteSettings()
   const location = useLocation()
@@ -107,20 +168,8 @@ export function SiteLayout() {
             className="flex min-w-0 shrink items-center gap-2 sm:gap-2.5 lg:max-w-[22rem]"
             aria-label={`${settings.siteName} 首页`}
           >
-            {settings.faviconUrl ? (
-              <img src={settings.faviconUrl} alt="" className="h-8 w-8 rounded object-contain sm:h-9 sm:w-9" />
-            ) : (
-              <span
-                className="flex h-8 w-8 items-center justify-center rounded-theme sm:h-9 sm:w-9"
-                style={{ backgroundColor: 'var(--c-primary)', color: 'var(--c-primary-fg)' }}
-              >
-                {settings.logoText ? (
-                  <span className="text-sm font-semibold">{settings.logoText}</span>
-                ) : (
-                  <GraduationCap size={18} />
-                )}
-              </span>
-            )}
+            <SiteLogo settings={settings} size={32} className="shrink-0 sm:hidden" />
+            <SiteLogo settings={settings} size={36} className="hidden shrink-0 sm:flex" />
             <span className="flex min-w-0 flex-col leading-tight">
               <span className="truncate text-sm font-semibold tracking-tight sm:text-[15px]">{settings.siteName}</span>
               {settings.siteTagline && (
@@ -337,20 +386,7 @@ function SiteFooter({
         {/* 学校简介 */}
         <div className="lg:col-span-2">
           <div className="flex items-center gap-2.5">
-            {settings.faviconUrl ? (
-              <img src={settings.faviconUrl} alt="" className="h-9 w-9 rounded object-contain" />
-            ) : (
-              <span
-                className="flex h-9 w-9 items-center justify-center rounded-theme"
-                style={{ backgroundColor: 'var(--c-primary)', color: 'var(--c-primary-fg)' }}
-              >
-                {settings.logoText ? (
-                  <span className="text-sm font-semibold">{settings.logoText}</span>
-                ) : (
-                  <GraduationCap size={20} />
-                )}
-              </span>
-            )}
+            <SiteLogo settings={settings} size={36} className="shrink-0" />
             <span className="font-semibold">{settings.siteName}</span>
           </div>
           <p className="mt-4 max-w-md text-sm leading-relaxed text-muted">{settings.siteDescription}</p>

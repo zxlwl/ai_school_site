@@ -45,7 +45,12 @@ export function HomePage() {
             {settings.siteTagline || '欢迎访问'}
           </span>
 
-          <h1 className="mx-auto max-w-4xl text-4xl font-bold leading-tight tracking-tight md:text-5xl">
+          {/*
+            校名有 19 个字，手机上用 text-4xl 会排成三行且末行只剩一个字（寡行）。
+            所以：手机上降到 text-2xl，并用 text-balance 让浏览器均衡分行，
+            避免出现孤零零的一两个字独占一行。
+          */}
+          <h1 className="mx-auto max-w-4xl text-balance text-2xl font-bold leading-snug tracking-tight sm:text-3xl md:text-4xl md:leading-tight lg:text-5xl">
             {settings.siteName}
           </h1>
 
